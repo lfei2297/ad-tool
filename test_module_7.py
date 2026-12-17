@@ -779,6 +779,22 @@ def test_mode2_same_material_id_is_not_reused_in_account():
     print("✅ 用例22 通过")
 
 
+def test_account_tags_copy_onto_each_sku_row():
+    """账号表的标签类型、标签名称带到每一行生成结果。"""
+    acc = make_acc("账号1", "女装", 2)
+    acc["标签类型"] = "活动"
+    acc["标签名称"] = "夏季"
+    sku_rows = [
+        make_sku("A", "v1", "女装"),
+        make_sku("B", "v1", "女装"),
+    ]
+    final, _, _ = run_allocation([acc], sku_rows, "模式一")
+    assert len(final) == 2
+    assert {row["标签类型"] for row in final} == {"活动"}
+    assert {row["标签名称"] for row in final} == {"夏季"}
+    print("✅ 用例23 通过")
+
+
 if __name__ == "__main__":
     tests = [
         test_mode1_phase1_breadth_and_sequential,
@@ -803,6 +819,7 @@ if __name__ == "__main__":
         test_mode2_fills_when_only_material_id_differs,
         test_mode1_material_id_still_unique_sku,
         test_mode2_same_material_id_is_not_reused_in_account,
+        test_account_tags_copy_onto_each_sku_row,
     ]
     failed = []
     for t in tests:

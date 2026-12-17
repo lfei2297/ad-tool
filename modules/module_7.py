@@ -377,6 +377,8 @@ def run_allocation(acc_rows, sku_rows, run_mode, fallback_category=""):
                 item["主页ID"] = zhuye
                 item["像素ID"] = xiangsu
                 item["系列标注"] = xilie
+                item["标签类型"] = _cell_text(acc_dict.get("标签类型", ""))
+                item["标签名称"] = _cell_text(acc_dict.get("标签名称", ""))
                 item["备注"] = note_text
                 final_rows.append(item)
             continue
@@ -443,6 +445,8 @@ def run_allocation(acc_rows, sku_rows, run_mode, fallback_category=""):
             item["主页ID"] = zhuye
             item["像素ID"] = xiangsu
             item["系列标注"] = xilie
+            item["标签类型"] = _cell_text(acc_dict.get("标签类型", ""))
+            item["标签名称"] = _cell_text(acc_dict.get("标签名称", ""))
             item["备注"] = note_text
             final_rows.append(item)
 

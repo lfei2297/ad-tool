@@ -188,6 +188,31 @@ def test_export_keeps_both_material_columns_fills_one():
     assert str(data_ver["广告素材ID"]).strip() in ("", "nan", "None")
 
 
+def test_export_keeps_tag_columns_after_series_label():
+    df = pd.DataFrame([{
+        "广告账号ID": "1",
+        "虚拟SKU": "ABC",
+        "国家": "美国",
+        "着陆页链接": "https://example.com/p/1",
+        "广告素材版本名称": "优化组版本-1",
+        "广告素材ID": "ABC-US-1",
+        "系列标注": "夏",
+        "标签类型": "活动",
+        "标签名称": "夏季大促",
+        "SKU组": "1",
+    }])
+    xls = write_landing_page_excel(df, keep_material_col="广告素材ID")
+    out = pd.read_excel(io.BytesIO(xls), dtype=str)
+    cols = list(out.columns)
+    assert cols.index("标签类型") == cols.index("系列标注") + 1
+    assert cols.index("标签名称") == cols.index("标签类型") + 1
+    assert "SKU组" not in cols
+    data = out.iloc[1]
+    assert str(data["标签类型"]).strip() == "活动"
+    assert str(data["标签名称"]).strip() == "夏季大促"
+    assert "应用标签" in str(out.iloc[0]["标签类型"])
+
+
 def _m8_bytes(acc_rows, sku_rows):
     out = io.BytesIO()
     with pd.ExcelWriter(out, engine="xlsxwriter") as w:
@@ -448,6 +473,8 @@ if __name__ == "__main__":
     print("ok g url")
     test_export_keeps_both_material_columns_fills_one()
     print("ok export keep-both-fill-one")
+    test_export_keeps_tag_columns_after_series_label()
+    print("ok tag columns")
     test_mode45_per_sku_cap()
     print("ok per-sku cap")
     test_mode5_without_cap_keeps_all()

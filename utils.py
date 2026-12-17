@@ -105,6 +105,22 @@ def cycle_repeat(items, target_len):
         return [item.copy() for item in repeated]
     return repeated
 
+# 导品模板在「系列标注」后的两列。可不填；填了就原样带到生成文件。
+TAG_COLUMNS = ("标签类型", "标签名称")
+TAG_HINTS = {
+    "标签类型": "请输入应用标签的标签类型，可不填",
+    "标签名称": "请输入标签类型下的标签名称，可不填",
+}
+
+
+def ensure_tag_columns(df):
+    """生成文件始终带上标签两列，旧表没有这两列时补空。"""
+    for col in TAG_COLUMNS:
+        if col not in df.columns:
+            df[col] = ""
+    return df
+
+
 # ==========================================
 # 4. 终极 Excel 渲染引擎
 # ==========================================
@@ -118,10 +134,12 @@ def write_excel_final(df, sheet_name, params, is_m3=False, color_by=None):
         
     cols_to_del = ["广告素材数量", "素材选取 (X-Y)", "素材选取"]
     df_out = df.drop(columns=cols_to_del, errors='ignore').copy()
+    ensure_tag_columns(df_out)
     
     target_order = [
         "广告账号ID", "主页ID", "像素ID", "真实SKU", "虚拟SKU", 
-        "国家", "着陆页版本名称", "广告素材版本名称", "广告素材ID", "出价/竞价", "系列标注", "注意事项"
+        "国家", "着陆页版本名称", "广告素材版本名称", "广告素材ID", "出价/竞价", "系列标注",
+        "标签类型", "标签名称", "注意事项"
     ]
     ordered_cols = [c for c in target_order if c in df_out.columns]
     other_cols = [c for c in df_out.columns if c not in target_order]
@@ -130,6 +148,9 @@ def write_excel_final(df, sheet_name, params, is_m3=False, color_by=None):
     hint_df = params.get('dynamic_hint')
     if hint_df is not None and not hint_df.empty:
         hint_dict = {c: str(hint_df.iloc[0].get(c, "")) for c in df_out.columns}
+        for col, default_text in TAG_HINTS.items():
+            if hint_dict.get(col, "").strip() in ("", "nan", "None"):
+                hint_dict[col] = default_text
         hint_row = pd.DataFrame([hint_dict])
     else:
         hints = {
@@ -143,6 +164,8 @@ def write_excel_final(df, sheet_name, params, is_m3=False, color_by=None):
             "广告素材ID": "产品素材库中具体的广告素材ID；广告素材版本名称和广告素材ID这两列二选一",
             "出价/竞价": "如需指定“真实/虚拟SKU”与“出价/竞价”的关系，请填写，最多2位小数，可不填，不填则全不填，填了则全填",
             "系列标注": "可不填",
+            "标签类型": TAG_HINTS["标签类型"],
+            "标签名称": TAG_HINTS["标签名称"],
             "注意事项": "此行为说明，勿删除，请从第三行开始填写"
         }
         hint_row = pd.DataFrame([{c: hints.get(c, "") for c in df_out.columns}])
@@ -233,7 +256,7 @@ def build_template(columns_dict, sheet_name):
             header_width = len(str(col_name).encode('gbk', errors='ignore'))
             if col_name in ["真实SKU", "虚拟SKU", "国家", "出价/竞价", "系列标注"]:
                 col_width = header_width + 2
-            elif col_name in ["注意事项", "着陆页版本名称", "广告素材版本名称", "广告素材ID"]:
+            elif col_name in ["注意事项", "着陆页版本名称", "广告素材版本名称", "广告素材ID", "标签类型", "标签名称"]:
                 col_width = max(header_width + 4, 25)
             else:
                 col_width = max(header_width + 4, 15)
@@ -259,6 +282,8 @@ def get_template_standard():
         "广告素材ID": "产品素材库中具体的广告素材ID；广告素材版本名称和广告素材ID这两列二选一",
         "出价/竞价": "如需指定“真实/虚拟SKU”与“出价/竞价”的关系，请填写，最多2位小数，可不填，不填则全不填，填了则全填",
         "系列标注": "可不填",
+        "标签类型": TAG_HINTS["标签类型"],
+        "标签名称": TAG_HINTS["标签名称"],
         "注意事项": "此行为说明，勿删除，请从第三行开始填写"
     }, sheet_name="标准模板")
 
@@ -279,11 +304,13 @@ def get_template_m4():
         "广告素材ID": "产品素材库中具体的广告素材ID；广告素材版本名称和广告素材ID这两列二选一",
         "出价/竞价": "",
         "系列标注": "可不填",
+        "标签类型": TAG_HINTS["标签类型"],
+        "标签名称": TAG_HINTS["标签名称"],
         "注意事项": "此行为说明，勿删除，请从第三行开始填写"
     }, sheet_name="模块四模板")
     
 def get_template_m7():
-    acc_cols = ["资产", "账号ID", "主页ID", "像素ID", "品类", "需要组合的SKU数量", "系列标注"]
+    acc_cols = ["资产", "账号ID", "主页ID", "像素ID", "品类", "需要组合的SKU数量", "系列标注", "标签类型", "标签名称"]
     sku_cols = ["真实SKU", "虚拟SKU", "国家", "着陆页版本名称", "广告素材版本名称", "商品分类", "广告素材ID", "出价/竞价"]
 
     out = io.BytesIO()
@@ -324,8 +351,10 @@ def get_template_m8():
         "广告素材ID": "产品素材库中具体的广告素材ID；广告素材版本名称和广告素材ID这两列二选一",
         "出价/竞价": "如需指定“真实/虚拟SKU”与“出价/竞价”的关系，请填写，最多2位小数，可不填，不填则全不填，填了则全填",
         "系列标注": "可不填",
+        "标签类型": TAG_HINTS["标签类型"],
+        "标签名称": TAG_HINTS["标签名称"],
         "SKU组": "模式四/五：同一账号下相同数字的 SKU 打进同一系列，建议填 1、2、3；留空则该账号全部 SKU 为一组。模式一/二/三可不填",
-        "Unnamed: 12": "此行为说明，勿删除，请从第三行开始填写"
+        "Unnamed: 14": "此行为说明，勿删除，请从第三行开始填写"
     }
     
     sku_cols = ["真实SKU", "虚拟SKU", "SKU中文名称", "国家", "广告素材版本", "广告素材ID", "创建时间"]
@@ -360,8 +389,10 @@ def get_template_m8():
             "广告素材ID": 22,
             "出价/竞价": 16,
             "系列标注": 16,
+            "标签类型": 16,
+            "标签名称": 16,
             "SKU组": 16,
-            "Unnamed: 12": 16,
+            "Unnamed: 14": 16,
         }
         sku_widths = {
             "真实SKU": 12,

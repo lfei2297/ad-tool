@@ -83,12 +83,17 @@ def write_landing_page_excel(df_data, raw_hint_dict=None, keep_material_col="广
     df_out = df_out.loc[:, ~df_out.columns.duplicated()].copy()
 
     # 2. 动态调整列顺序：广告素材版本名称在前，广告素材ID 紧随其后
-    current_cols = list(df_out.columns)
     standard_skeleton = [
         "广告账号ID", "主页ID", "像素ID", "真实SKU", "虚拟SKU",
-        "国家", g1_header, h1_header, "广告素材ID", "出价/竞价", "系列标注"
+        "国家", g1_header, h1_header, "广告素材ID", "出价/竞价", "系列标注",
+        "标签类型", "标签名称",
     ]
-    
+
+    for col in ("标签类型", "标签名称"):
+        if col not in df_out.columns:
+            df_out[col] = ""
+    current_cols = list(df_out.columns)
+
     # 重新排列：把存在的标准列按顺序排在前面，其余自定义扩展列按原样追加在后面
     ordered_cols = [c for c in standard_skeleton if c in current_cols]
     extra_cols = [c for c in current_cols if c not in standard_skeleton and "Unnamed" not in str(c)]
@@ -112,6 +117,8 @@ def write_landing_page_excel(df_data, raw_hint_dict=None, keep_material_col="广
         "广告素材ID": "产品素材库中具体的广告素材ID；广告素材版本名称和广告素材ID这两列二选一，均可不填",
         "出价/竞价": "如需指定“真实/虚拟SKU”与“出价/竞价”的关系，请填写，最多2位小数，可不填，不填则全不填，填了则全填",
         "系列标注": "可不填",
+        "标签类型": "请输入应用标签的标签类型，可不填",
+        "标签名称": "请输入标签类型下的标签名称，可不填",
         "Unnamed: 10": "此行为说明，勿删除，请从第三行开始填写"
     }
 
@@ -158,6 +165,8 @@ def write_landing_page_excel(df_data, raw_hint_dict=None, keep_material_col="广
             "广告素材ID": 22,
             "出价/竞价": 16,
             "系列标注": 16,
+            "标签类型": 16,
+            "标签名称": 16,
             "SKU组": 16,
         }
         for i, col in enumerate(current_cols):
@@ -206,7 +215,7 @@ def _order_matched_columns(df):
     preferred = [
         "广告账号ID", "主页ID", "像素ID", "真实SKU", "虚拟SKU",
         "国家", "着陆页链接", "着陆页版本名称", "广告素材版本名称", "广告素材ID",
-        "出价/竞价", "系列标注",
+        "出价/竞价", "系列标注", "标签类型", "标签名称",
     ]
     cols = list(df.columns)
     ordered = [c for c in preferred if c in cols]
@@ -799,10 +808,10 @@ def run(params):
 - **模式选择与如何使用**
 
   **1. 准备与填写数据**（专用文件，两个工作表）
-  - **账号表**：广告账号 ID、主页 ID、像素 ID、真实/虚拟 SKU、国家、着陆页链接（或版本名称）、出价/竞价、系列标注、**SKU组** 等。同一账号可多行绑定不同 SKU。
+  - **账号表**：广告账号 ID、主页 ID、像素 ID、真实/虚拟 SKU、国家、着陆页链接（或版本名称）、出价/竞价、系列标注、**标签类型**、**标签名称**、**SKU组** 等。同一账号可多行绑定不同 SKU。标签两列可不填，填写后导出原样带出。
   - **SKU表**：真实/虚拟 SKU、SKU中文名称、国家、广告素材版本、广告素材 ID、创建时间等。
   - 系统具备跨列容错（真实/虚拟 SKU 填错列也能匹配）；同一 SKU 同时有真实、虚拟两份素材时，取**条数更多**的那份。
-  - **SKU组**（紧挨系列标注后）：仅模式四 / 五使用，填 `1`、`2`、`3`… 同一账号下相同数字进入**同一个系列**；整列留空 = 该账号全部 SKU 为一组。不要用「系列标注」来分组。`SKU组` 只用于拆组，**导出时不带出**。
+  - **SKU组**（在标签名称后面）：仅模式四 / 五使用，填 `1`、`2`、`3`… 同一账号下相同数字进入**同一个系列**；整列留空 = 该账号全部 SKU 为一组。不要用「系列标注」来分组。`SKU组` 只用于拆组，**导出时不带出**。
 
   **2. 配置参数与提取模式**（先选场景，再选提取方式）
   - **每组素材上限 n**：默认 50，可改。模式一 / 三是单 SKU 截断上限；模式四是该组合计条数上限；模式五是导品时单个系列的广告数上限，超了不拆文件。
